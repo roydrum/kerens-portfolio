@@ -23,8 +23,8 @@ function VideoPlayer({
 }) {
     const videoRef = useRef<HTMLVideoElement>(null);
     const [isInView, setIsInView] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
 
-    // Derived poster path
     const poster = src.includes('/videos/')
         ? src.replace('/videos/', '/videos/').split('/').slice(0, -1).join('/') + '/posters/' + src.split('/').pop()?.replace('.mp4', '.jpg')
         : undefined;
@@ -44,16 +44,19 @@ function VideoPlayer({
         return () => observer.disconnect();
     }, [src]);
 
-    // Autoplay once the src is set and metadata is ready
     useEffect(() => {
         if (!isInView) return;
         const v = videoRef.current;
         if (!v) return;
         const tryPlay = () => { v.muted = true; v.play().catch(() => {}); };
         if (v.readyState >= 1) {
+            setIsLoading(false);
             tryPlay();
         } else {
-            v.addEventListener("loadedmetadata", tryPlay, { once: true });
+            v.addEventListener("loadedmetadata", () => {
+                setIsLoading(false);
+                tryPlay();
+            }, { once: true });
         }
     }, [isInView]);
 
@@ -70,10 +73,11 @@ function VideoPlayer({
     };
 
     return (
-        <div className="h-full">
+        <div>
             <div
-                className="relative h-full overflow-hidden rounded-xl cursor-zoom-in bg-white/5"
+                className="relative overflow-hidden rounded-xl cursor-zoom-in bg-white/5"
                 style={{
+                    aspectRatio: "9/16",
                     boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
                 }}
                 onMouseEnter={handleMouseEnter}
@@ -88,14 +92,23 @@ function VideoPlayer({
                     loop
                     playsInline
                     preload={isInView ? "metadata" : "none"}
-                    className="w-full block transition-opacity duration-500"
+                    className="absolute inset-0 w-full h-full block transition-opacity duration-500"
                     style={{
-                        aspectRatio: "9/16",
                         objectFit: "cover",
-                        opacity: isInView ? 1 : 0.5
+                        opacity: isLoading ? 0.2 : 1,
                     }}
                 />
-                {/* View count badge */}
+                {isLoading && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                        <div
+                            className="w-9 h-9 rounded-full border-2 border-white/35 border-t-white/90 animate-spin"
+                            aria-hidden="true"
+                        />
+                        <span className="text-[10px] md:text-xs font-semibold uppercase tracking-[0.18em] text-white/75">
+                            Loading video…
+                        </span>
+                    </div>
+                )}
                 <div
                     className="absolute top-4 right-4 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider"
                     style={{
@@ -127,44 +140,57 @@ export default function CaseStudyPage({
     useEffect(() => {
         if (!sectionRef.current) return;
 
-        const ctx = gsap.context(() => {
-            // Header animation
-            if (headerRef.current) {
-                gsap.fromTo(
-                    headerRef.current,
-                    { y: 50, opacity: 0 },
-                    {
-                        y: 0,
-                        opacity: 1,
-                        duration: 0.8,
-                        ease: "power3.out",
-                        delay: 0.1,
-                    }
-                );
-            }
+        let ctx: gsap.Context | null = null;
 
-            // Content sections stagger in
-            contentRefs.current.forEach((el) => {
-                if (!el) return;
-                gsap.fromTo(
-                    el,
-                    { y: 40, opacity: 0 },
-                    {
-                        y: 0,
-                        opacity: 1,
-                        duration: 0.7,
-                        ease: "power3.out",
-                        scrollTrigger: {
-                            trigger: el,
-                            start: "top 85%",
-                            toggleActions: "play none none none",
-                        },
-                    }
-                );
+        const allAnimatedEls = () => [
+            headerRef.current,
+            ...contentRefs.current,
+        ].filter(Boolean) as HTMLElement[];
+
+        const safetyTimer = setTimeout(() => {
+            allAnimatedEls().forEach((el) => {
+                gsap.set(el, { opacity: 1, y: 0 });
             });
-        }, sectionRef);
+        }, 2000);
 
-        return () => ctx.revert();
+        const initTimer = requestAnimationFrame(() => {
+            setTimeout(() => {
+                if (!sectionRef.current) return;
+
+                ctx = gsap.context(() => {
+                    if (headerRef.current) {
+                        gsap.from(headerRef.current, {
+                            y: 50,
+                            opacity: 0,
+                            duration: 0.8,
+                            ease: "power3.out",
+                            delay: 0.1,
+                        });
+                    }
+
+                    contentRefs.current.forEach((el) => {
+                        if (!el) return;
+                        gsap.from(el, {
+                            y: 40,
+                            opacity: 0,
+                            duration: 0.7,
+                            ease: "power3.out",
+                            scrollTrigger: {
+                                trigger: el,
+                                start: "top 85%",
+                                toggleActions: "play none none none",
+                            },
+                        });
+                    });
+                }, sectionRef);
+            }, 150);
+        });
+
+        return () => {
+            clearTimeout(safetyTimer);
+            cancelAnimationFrame(initTimer);
+            if (ctx) ctx.revert();
+        };
     }, []);
 
     if (!study || !study.detail) {
@@ -203,7 +229,6 @@ export default function CaseStudyPage({
             <div
                 ref={headerRef}
                 className="mx-auto max-w-[1200px] px-6 md:px-12 pt-10 pb-12"
-                style={{ opacity: 0 }}
             >
                 <span
                     className="text-white/25 font-bold leading-none block mb-4"
@@ -240,7 +265,6 @@ export default function CaseStudyPage({
                     {/* Context */}
                     <div
                         ref={(el) => { contentRefs.current[0] = el; }}
-                        style={{ opacity: 0 }}
                     >
                         <h3
                             className="text-white font-bold uppercase tracking-tight mb-4"
@@ -259,7 +283,6 @@ export default function CaseStudyPage({
                     {/* What I did */}
                     <div
                         ref={(el) => { contentRefs.current[1] = el; }}
-                        style={{ opacity: 0 }}
                     >
                         <h3
                             className="text-white font-bold uppercase tracking-tight mb-4"
@@ -286,7 +309,6 @@ export default function CaseStudyPage({
                     {/* Strategy */}
                     <div
                         ref={(el) => { contentRefs.current[2] = el; }}
-                        style={{ opacity: 0 }}
                     >
                         <h3
                             className="text-white font-bold uppercase tracking-tight mb-4"
@@ -308,7 +330,6 @@ export default function CaseStudyPage({
             <div
                 ref={(el) => { contentRefs.current[3] = el; }}
                 className="mx-auto max-w-[1200px] px-6 md:px-12 pb-20"
-                style={{ opacity: 0 }}
             >
                 <div
                     className="h-[1px] w-full mb-12"
@@ -348,7 +369,6 @@ export default function CaseStudyPage({
                 <div
                     ref={(el) => { contentRefs.current[4] = el; }}
                     className="mx-auto max-w-[1200px] px-6 md:px-12 pb-20"
-                    style={{ opacity: 0 }}
                 >
                     <div
                         className="h-[1px] w-full mb-12"
@@ -379,7 +399,6 @@ export default function CaseStudyPage({
                 <div
                     ref={(el) => { contentRefs.current[5] = el; }}
                     className="mx-auto max-w-[1200px] px-6 md:px-12 pb-20"
-                    style={{ opacity: 0 }}
                 >
                     <div
                         className="h-[1px] w-full mb-12"

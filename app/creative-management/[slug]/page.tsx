@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, use } from "react";
+import { useState, useEffect, useRef, use } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import gsap from "gsap";
@@ -12,12 +12,49 @@ gsap.registerPlugin(ScrollTrigger);
 /* ─── Video Player (reused pattern from case studies) ─── */
 function VideoPlayer({ src, caption }: { src: string; caption?: string }) {
     const videoRef = useRef<HTMLVideoElement>(null);
+    const [isInView, setIsInView] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
+
+    const poster = src.includes('/creative-management/')
+        ? src.split('/').slice(0, -1).join('/') + '/posters/' + src.split('/').pop()?.replace('.mp4', '.jpg')
+        : undefined;
+
+    useEffect(() => {
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setIsInView(true);
+                    observer.disconnect();
+                }
+            },
+            { rootMargin: "200px" }
+        );
+
+        if (videoRef.current) observer.observe(videoRef.current);
+        return () => observer.disconnect();
+    }, [src]);
+
+    useEffect(() => {
+        if (!isInView) return;
+        const v = videoRef.current;
+        if (!v) return;
+        const tryPlay = () => { v.muted = true; v.play().catch(() => {}); };
+        if (v.readyState >= 1) {
+            setIsLoading(false);
+            tryPlay();
+        } else {
+            v.addEventListener("loadedmetadata", () => {
+                setIsLoading(false);
+                tryPlay();
+            }, { once: true });
+        }
+    }, [isInView]);
 
     const handleMouseEnter = () => {
         const v = videoRef.current;
         if (!v) return;
         v.muted = false;
-        v.play().catch(() => { });
+        v.play().catch(() => {});
     };
 
     const handleMouseLeave = () => {
@@ -30,22 +67,45 @@ function VideoPlayer({ src, caption }: { src: string; caption?: string }) {
     return (
         <div>
             <div
-                className="relative overflow-hidden rounded-xl cursor-pointer"
-                style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.25)" }}
+                className="relative overflow-hidden rounded-xl cursor-pointer bg-white/5"
+                style={{
+                    aspectRatio: "9/16",
+                    boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
+                }}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
             >
                 <video
                     ref={videoRef}
-                    src={src}
+                    src={isInView ? src : undefined}
+                    poster={poster}
                     muted
                     loop
                     playsInline
-                    preload="metadata"
-                    className="w-full block"
-                    style={{ aspectRatio: "9/16", objectFit: "cover" }}
+                    preload={isInView ? "metadata" : "none"}
+                    className="absolute inset-0 w-full h-full block transition-opacity duration-500"
+                    style={{
+                        objectFit: "cover",
+                        opacity: isLoading ? 0.2 : 1,
+                    }}
                 />
+                {isLoading && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                        <div
+                            className="w-9 h-9 rounded-full border-2 border-white/35 border-t-white/90 animate-spin"
+                            aria-hidden="true"
+                        />
+                        <span className="text-[10px] md:text-xs font-semibold uppercase tracking-[0.18em] text-white/75">
+                            Loading video…
+                        </span>
+                    </div>
+                )}
             </div>
+            {caption && (
+                <p className="mt-2 text-[11px] md:text-xs text-white/60 leading-snug">
+                    {caption}
+                </p>
+            )}
         </div>
     );
 }
@@ -79,15 +139,7 @@ function HiveGallery({ media }: { media: CreativeMedia[] }) {
                                 )}
                             </div>
                         ) : item.type === "video" ? (
-                            <video
-                                src={item.src}
-                                muted
-                                autoPlay
-                                loop
-                                playsInline
-                                preload="metadata"
-                                style={{ width: "100%", height: "auto", display: "block" }}
-                            />
+                            <VideoPlayer src={item.src} caption={item.caption} />
                         ) : (
                             <img
                                 src={item.src}
@@ -151,42 +203,57 @@ export default function CreativeManagementPage({
     useEffect(() => {
         if (!sectionRef.current) return;
 
-        const ctx = gsap.context(() => {
-            if (headerRef.current) {
-                gsap.fromTo(
-                    headerRef.current,
-                    { y: 50, opacity: 0 },
-                    {
-                        y: 0,
-                        opacity: 1,
-                        duration: 0.8,
-                        ease: "power3.out",
-                        delay: 0.1,
-                    }
-                );
-            }
+        let ctx: gsap.Context | null = null;
 
-            contentRefs.current.forEach((el) => {
-                if (!el) return;
-                gsap.fromTo(
-                    el,
-                    { y: 40, opacity: 0 },
-                    {
-                        y: 0,
-                        opacity: 1,
-                        duration: 0.7,
-                        ease: "power3.out",
-                        scrollTrigger: {
-                            trigger: el,
-                            start: "top 85%",
-                            toggleActions: "play none none none",
-                        },
-                    }
-                );
+        const allAnimatedEls = () => [
+            headerRef.current,
+            ...contentRefs.current,
+        ].filter(Boolean) as HTMLElement[];
+
+        const safetyTimer = setTimeout(() => {
+            allAnimatedEls().forEach((el) => {
+                gsap.set(el, { opacity: 1, y: 0 });
             });
-        }, sectionRef);
+        }, 2000);
 
-        return () => ctx.revert();
+        const initTimer = requestAnimationFrame(() => {
+            setTimeout(() => {
+                if (!sectionRef.current) return;
+
+                ctx = gsap.context(() => {
+                    if (headerRef.current) {
+                        gsap.from(headerRef.current, {
+                            y: 50,
+                            opacity: 0,
+                            duration: 0.8,
+                            ease: "power3.out",
+                            delay: 0.1,
+                        });
+                    }
+
+                    contentRefs.current.forEach((el) => {
+                        if (!el) return;
+                        gsap.from(el, {
+                            y: 40,
+                            opacity: 0,
+                            duration: 0.7,
+                            ease: "power3.out",
+                            scrollTrigger: {
+                                trigger: el,
+                                start: "top 85%",
+                                toggleActions: "play none none none",
+                            },
+                        });
+                    });
+                }, sectionRef);
+            }, 150);
+        });
+
+        return () => {
+            clearTimeout(safetyTimer);
+            cancelAnimationFrame(initTimer);
+            if (ctx) ctx.revert();
+        };
     }, []);
 
     if (!project || !project.detail) {
@@ -225,7 +292,6 @@ export default function CreativeManagementPage({
             <div
                 ref={headerRef}
                 className="mx-auto max-w-[1200px] px-6 md:px-12 pt-10 pb-12"
-                style={{ opacity: 0 }}
             >
                 <span
                     className="text-white/25 font-bold leading-none block mb-4"
@@ -263,7 +329,6 @@ export default function CreativeManagementPage({
             <div
                 ref={(el) => { contentRefs.current[0] = el; }}
                 className="mx-auto max-w-[1200px] px-6 md:px-12 pb-20"
-                style={{ opacity: 0 }}
             >
                 <div
                     className="h-[1px] w-full mb-12"
