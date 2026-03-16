@@ -263,9 +263,7 @@ export function Hero() {
         // canvasMorphRef fades out over the last portion of Phase 2 so it completes
         // before/as subtitle appears. This prevents portrait particles + text co-existing.
         if (canvasMorphRef.current && subtitleRef.current) {
-          // Canvas fades out over the last 20% of Phase 2 (duration 0.2 of timeline 0-2)
-          tl.to(canvasMorphRef.current, { opacity: 0, duration: 0.2, ease: "none" }, 1.8);
-          // Subtitle appears only at the very end of Phase 2
+          tl.to(canvasMorphRef.current, { opacity: 0, duration: 0.001 }, 2.0);
           tl.fromTo(subtitleRef.current, { opacity: 0 }, { opacity: 1, duration: 0.001 }, 2.0);
         }
 

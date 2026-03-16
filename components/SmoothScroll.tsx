@@ -70,7 +70,7 @@ function ScrollTriggerSync({ children }: { children: React.ReactNode }) {
 
 export function SmoothScroll({ children }: { children: React.ReactNode }) {
   return (
-    <ReactLenis root>
+    <ReactLenis root options={{ duration: 0.8 }}>
       <ScrollTriggerSync>{children}</ScrollTriggerSync>
     </ReactLenis>
   );

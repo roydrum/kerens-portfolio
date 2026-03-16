@@ -92,7 +92,7 @@ function VideoPlayer({
                     loop
                     playsInline
                     preload={isInView ? "metadata" : "none"}
-                    className="absolute inset-0 w-full h-full block transition-opacity duration-500"
+                    className="absolute inset-0 w-full h-full block transition-opacity duration-300"
                     style={{
                         objectFit: "cover",
                         opacity: isLoading ? 0.2 : 1,
@@ -151,7 +151,7 @@ export default function CaseStudyPage({
             allAnimatedEls().forEach((el) => {
                 gsap.set(el, { opacity: 1, y: 0 });
             });
-        }, 2000);
+        }, 1200);
 
         const initTimer = requestAnimationFrame(() => {
             setTimeout(() => {
@@ -160,20 +160,19 @@ export default function CaseStudyPage({
                 ctx = gsap.context(() => {
                     if (headerRef.current) {
                         gsap.from(headerRef.current, {
-                            y: 50,
+                            y: 30,
                             opacity: 0,
-                            duration: 0.8,
+                            duration: 0.45,
                             ease: "power3.out",
-                            delay: 0.1,
                         });
                     }
 
                     contentRefs.current.forEach((el) => {
                         if (!el) return;
                         gsap.from(el, {
-                            y: 40,
+                            y: 25,
                             opacity: 0,
-                            duration: 0.7,
+                            duration: 0.4,
                             ease: "power3.out",
                             scrollTrigger: {
                                 trigger: el,
@@ -183,7 +182,7 @@ export default function CaseStudyPage({
                         });
                     });
                 }, sectionRef);
-            }, 150);
+            }, 50);
         });
 
         return () => {
