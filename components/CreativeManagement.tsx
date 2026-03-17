@@ -10,6 +10,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 export function CreativeManagement() {
     const sectionRef = useRef<HTMLElement>(null);
+    const stickyRef = useRef<HTMLDivElement>(null);
     const headingRef = useRef<HTMLHeadingElement>(null);
     const introRef = useRef<HTMLParagraphElement>(null);
     const subHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -119,6 +120,20 @@ export function CreativeManagement() {
                     );
                 }
             });
+
+            if (stickyRef.current) {
+                gsap.to(stickyRef.current, {
+                    y: -120,
+                    opacity: 0,
+                    ease: "power2.in",
+                    scrollTrigger: {
+                        trigger: sectionRef.current,
+                        start: "bottom bottom",
+                        end: "bottom 70%",
+                        scrub: true,
+                    },
+                });
+            }
         }, sectionRef);
 
         return () => ctx.revert();
@@ -129,24 +144,27 @@ export function CreativeManagement() {
             id="creative-management"
             ref={sectionRef}
             className="relative w-full"
-            style={{ background: "#ef4444", position: "relative", zIndex: 60 }}
+            style={{ background: "#ef4444", position: "relative", zIndex: 62 }}
         >
             {/* Heading - sticky */}
             <div
-                className="sticky top-0 z-10 mx-auto max-w-[1200px] px-6 md:px-12 pt-[8vh] pb-[4vh]"
+                ref={stickyRef}
+                className="sticky top-0 z-10 w-full pt-[8vh] pb-[4vh]"
                 style={{ background: "#ef4444" }}
             >
-                <h2
-                    ref={headingRef}
-                    className="text-white font-bold uppercase tracking-tight leading-[0.9]"
-                    style={{
-                        fontFamily: "var(--font-din-condensed)",
-                        fontSize: "clamp(3rem, 8vw, 7rem)",
-                        opacity: 0,
-                    }}
-                >
-                    Creative Management
-                </h2>
+                <div className="mx-auto max-w-[1200px] px-6 md:px-12">
+                    <h2
+                        ref={headingRef}
+                        className="text-white font-bold uppercase tracking-tight leading-[0.9]"
+                        style={{
+                            fontFamily: "var(--font-din-condensed)",
+                            fontSize: "clamp(3rem, 8vw, 7rem)",
+                            opacity: 0,
+                        }}
+                    >
+                        Creative Management
+                    </h2>
+                </div>
             </div>
 
             {/* Intro copy - scrolls normally */}
