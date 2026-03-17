@@ -110,6 +110,47 @@ function VideoPlayer({ src, caption }: { src: string; caption?: string }) {
     );
 }
 
+/* ─── Hive Video (natural aspect ratio for masonry layout) ─── */
+function HiveVideo({ src }: { src: string }) {
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const [isInView, setIsInView] = useState(false);
+
+    useEffect(() => {
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setIsInView(true);
+                    observer.disconnect();
+                }
+            },
+            { rootMargin: "200px" }
+        );
+        if (videoRef.current) observer.observe(videoRef.current);
+        return () => observer.disconnect();
+    }, [src]);
+
+    useEffect(() => {
+        if (!isInView) return;
+        const v = videoRef.current;
+        if (!v) return;
+        const tryPlay = () => { v.muted = true; v.play().catch(() => {}); };
+        if (v.readyState >= 1) tryPlay();
+        else v.addEventListener("loadedmetadata", tryPlay, { once: true });
+    }, [isInView]);
+
+    return (
+        <video
+            ref={videoRef}
+            src={isInView ? src : undefined}
+            muted
+            loop
+            playsInline
+            preload={isInView ? "metadata" : "none"}
+            style={{ width: "100%", height: "auto", display: "block" }}
+        />
+    );
+}
+
 /* ─── Hive Gallery ─── */
 function HiveGallery({ media }: { media: CreativeMedia[] }) {
     return (
@@ -134,12 +175,9 @@ function HiveGallery({ media }: { media: CreativeMedia[] }) {
                                         </svg>
                                     )}
                                 </div>
-                                {item.caption && (
-                                    <span className="text-white/30 text-xs mt-2">{item.caption}</span>
-                                )}
                             </div>
                         ) : item.type === "video" ? (
-                            <VideoPlayer src={item.src} caption={item.caption} />
+                            <HiveVideo src={item.src} />
                         ) : (
                             <img
                                 src={item.src}
